@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% block title %}NeuraLearn — AI Tutoring for Every Student{% endblock %}
+{% block extra_head %}
+<style>
+  /* ── HERO ── */
+  .hero {
+    min-height: calc(100vh - 52px);
+    display: flex;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+    padding: 4rem 0;
+  }
+  .hero-noise {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      radial-gradient(ellipse 60% 50% at 70% 40%, rgba(58,134,255,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 20% 70%, rgba(52,199,89,0.05) 0%, transparent 70%);
+  }
+  .hero-grid {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+  }
+  .hero-content { position: relative; z-index: 1; max-width: 700px; }
+
+  .hero-tag {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    background: rgba(52,199,89,0.1); border: 1px solid rgba(52,199,89,0.2);
+    color: #34c759; font-size: 0.75rem; font-weight: 500;
+    padding: 0.3rem 0.875rem; border-radius: 999px; margin-bottom: 1.75rem;
+  }
+  .hero-tag .pulse {
+    width: 6px; height: 6px; background: #34c759; border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite; flex-shrink: 0;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.4; transform:scale(1.5); }
+  }
+
+  .hero h1 {
+    font-size: clamp(2.5rem, 7vw, 5rem);
+    font-weight: 800; line-height: 1.05; margin-bottom: 1.375rem;
+  }
+  .hero h1 em { font-style: normal; color: var(--blue); }
+
+  .hero-sub {
+    font-size: clamp(0.9375rem, 2.5vw, 1.0625rem);
+    color: var(--text-2); line-height: 1.72;
+    max-width: 500px; margin-bottom: 2.25rem;
+  }
+
+  .hero-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 3.5rem; }
+
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--divider);
+  }
+  .stat-val {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: clamp(1.5rem, 3.5vw, 1.875rem);
+    font-weight: 800; color: var(--text-1);
+    letter-spacing: -0.04em; line-height: 1;
+  }
+  .stat-val span { color: var(--blue); }
+  .stat-label { font-size: 0.75rem; color: var(--text-3); margin-top: 0.3rem; }
+
+  /* ── LOGOS ── */
+  .logos-section {
+    padding: 2.25rem 0;
+    border-top: 1px solid var(--divider);
+    border-bottom: 1px solid var(--divider);
+  }
+  .logos-label {
+    text-align: center; font-size: 0.6875rem; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--text-3); margin-bottom: 1.25rem; font-weight: 500;
+  }
+  .logos-row {
+    display: flex; gap: 1.5rem; justify-content: center;
+    flex-wrap: wrap; padding: 0 1rem;
+  }
+  .logo-pill {
+    font-size: 0.8125rem; color: var(--text-3);
+    font-weight: 500; transition: color 0.15s;
+  }
+  .logo-pill:hover { color: var(--text-2); }
+
+  /* ── STEPS ── */
+  .steps-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1px; background: var(--divider);
+    border-radius: 12px; overflow: hidden; margin-top: 2.5rem;
+  }
+  .step-card {
+    background: var(--bg2); padding: 2rem 1.75rem;
+    position: relative; overflow: hidden; transition: background 0.15s;
+  }
+  .step-card:hover { background: var(--bg3); }
+  .step-num {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 3rem; font-weight: 800;
+    color: rgba(255,255,255,0.03);
+    position: absolute; top: 1rem; right: 1.25rem; line-height: 1;
+  }
+  .step-icon {
+    width: 40px; height: 40px;
+    background: var(--blue-soft); border: 1px solid var(--blue-border);
+    border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; margin-bottom: 1.125rem;
+  }
+  .step-card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; }
+  .step-card p { color: var(--text-2); font-size: 0.875rem; line-height: 1.65; }
+
+  /* ── FEATURES ── */
+  .feat-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 1px; background: var(--divider);
+    border-radius: 12px; overflow: hidden; margin-top: 2.5rem;
+  }
+  .feat-item {
+    background: var(--bg2); padding: 1.875rem;
+    display: flex; gap: 1rem; transition: background 0.15s;
+  }
+  .feat-item:hover { background: var(--bg3); }
+  .feat-icon {
+    width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 1rem; margin-top: 2px;
+  }
+  .feat-icon.blue { background: var(--blue-soft); }
+  .feat-icon.green { background: rgba(52,199,89,0.1); }
+  .feat-icon.orange { background: rgba(255,159,10,0.1); }
+  .feat-icon.red { background: rgba(255,69,58,0.1); }
+  .feat-item h3 { font-size: 0.9375rem; font-weight: 600; margin-bottom: 0.35rem; }
+  .feat-item p { color: var(--text-2); font-size: 0.8125rem; line-height: 1.6; }
+
+  /* ── CTA STRIP ── */
+  .cta-strip {
+    margin: 2rem 0 4rem;
+    background: var(--bg2); border: 1px solid var(--divider);
+    border-radius: 14px; padding: 3rem 2.5rem;
+    display: flex; align-items: center; justify-content: space-between; gap: 2rem;
+    position: relative; overflow: hidden;
+  }
+  .cta-strip::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(58,134,255,0.5), transparent);
+  }
+  .cta-strip h2 { font-size: clamp(1.375rem, 3vw, 1.875rem); font-weight: 700; margin-bottom: 0.5rem; }
+  .cta-strip p { color: var(--text-2); font-size: 0.9375rem; line-height: 1.6; }
+  .cta-actions { display: flex; gap: 0.75rem; flex-shrink: 0; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .hero { min-height: auto; padding: 3rem 0 2.5rem; align-items: flex-start; }
+    .hero-stats { grid-template-columns: repeat(2, 1fr); gap: 1.25rem 1rem; }
+    .steps-grid { grid-template-columns: 1fr; }
+    .feat-grid { grid-template-columns: 1fr; }
+    .cta-strip { flex-direction: column; align-items: flex-start; padding: 2rem 1.5rem; }
+    .cta-actions { width: 100%; flex-direction: column; }
+    .hero-actions { flex-direction: column; }
+  }
+  @media (max-width: 900px) and (min-width: 769px) {
+    .hero-stats { grid-template-columns: repeat(2, 1fr); }
+    .steps-grid { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+{% block content %}
+
+<section class="hero">
+  <div class="hero-noise"></div>
+  <div class="hero-grid"></div>
+  <div class="container">
+    <div class="hero-content">
+      <div class="hero-tag">
+        <span class="pulse"></span>
+        Now live for K–12 and university students
+      </div>
+      <h1>Learn anything,<br><em>any time.</em></h1>
+      <p class="hero-sub">NeuraLearn is your student's personal AI tutor — built around their curriculum, their pace, and their goals. No scheduling. No waiting. Just real learning.</p>
+      <div class="hero-actions">
+        <a href="/contact" class="btn-primary">Start for free →</a>
+        <a href="/features" class="btn-secondary">See how it works</a>
+      </div>
+      <div class="hero-stats">
+        <div><div class="stat-val">94<span>%</span></div><div class="stat-label">Grade improvement rate</div></div>
+        <div><div class="stat-val">24<span>/7</span></div><div class="stat-label">Always available</div></div>
+        <div><div class="stat-val">50<span>+</span></div><div class="stat-label">Subjects covered</div></div>
+        <div><div class="stat-val">2M<span>+</span></div><div class="stat-label">Active students</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="logos-section">
+  <div class="container">
+    <p class="logos-label">Trusted by schools & districts nationwide</p>
+    <div class="logos-row">
+      <span class="logo-pill">Westfield Academy</span>
+      <span class="logo-pill">Lincoln USD</span>
+      <span class="logo-pill">Brookhaven College</span>
+      <span class="logo-pill">Ridgecrest K–12</span>
+      <span class="logo-pill">Summit Charter</span>
+      <span class="logo-pill">Northgate ISD</span>
+      <span class="logo-pill">Meridian University</span>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <span class="badge">How it works</span>
+    <h2 style="font-size:clamp(1.625rem,3vw,2.25rem);font-weight:700;margin:0.875rem 0 0.75rem;">Up and learning in minutes.</h2>
+    <p style="color:var(--text-2);font-size:0.9375rem;line-height:1.7;max-width:480px;">No setup, no complexity. Personalized learning starts from the moment a student logs in.</p>
+    <div class="steps-grid">
+      <div class="step-card">
+        <span class="step-num">01</span>
+        <div class="step-icon">🎯</div>
+        <h3>Set your learning profile</h3>
+        <p>Tell us your grade, subjects, and goals. NeuraLearn builds a personalized path instantly.</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">02</span>
+        <div class="step-icon">💬</div>
+        <h3>Chat with your AI tutor</h3>
+        <p>Ask questions naturally. Get explanations, worked examples, and quizzes tuned to your level.</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">03</span>
+        <div class="step-icon">📈</div>
+        <h3>Track real progress</h3>
+        <p>Parents and teachers see live dashboards — mastery scores, session history, and areas to improve.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <span class="badge">Capabilities</span>
+    <h2 style="font-size:clamp(1.625rem,3vw,2.25rem);font-weight:700;margin:0.875rem 0 0;">Everything a student needs.</h2>
+    <div class="feat-grid">
+      <div class="feat-item">
+        <div class="feat-icon blue">✦</div>
+        <div><h3>Adaptive Pacing</h3><p>Adjusts difficulty in real-time based on how well the student understands each concept.</p></div>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon green">◈</div>
+        <div><h3>Curriculum Aligned</h3><p>Covers Common Core, IB, AP, and custom school curricula. Always in sync with class.</p></div>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon orange">◉</div>
+        <div><h3>Multi-subject Mastery</h3><p>Math, science, history, writing, coding — one tutor for every subject in the schedule.</p></div>
+      </div>
+      <div class="feat-item">
+        <div class="feat-icon red">⬡</div>
+        <div><h3>Instant Homework Help</h3><p>Stuck at 11pm? NeuraLearn walks through every step without just giving away the answer.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <div class="cta-strip">
+    <div>
+      <h2>Ready to transform how your students learn?</h2>
+      <p>Join 2 million students already building real understanding with NeuraLearn.</p>
+    </div>
+    <div class="cta-actions">
+      <a href="/pricing" class="btn-primary">View pricing →</a>
+      <a href="/enterprise" class="btn-secondary">For institutions</a>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

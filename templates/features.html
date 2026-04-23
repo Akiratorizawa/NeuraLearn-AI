@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Features — NeuraLearn{% endblock %}
+{% block extra_head %}
+<style>
+  .feat-hero { padding: 4.5rem 0 3.5rem; text-align: center; }
+  .feat-hero h1 { font-size: clamp(2rem, 6vw, 3.5rem); font-weight: 800; margin: 0.875rem 0 1rem; }
+  .feat-hero p { color: var(--text-2); font-size: clamp(0.875rem, 2.5vw, 1rem); max-width: 480px; margin: 0 auto; line-height: 1.7; }
+
+  .showcase { padding: 5rem 0; border-top: 1px solid var(--divider); }
+  .showcase-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; }
+  .showcase-grid.flip { direction: rtl; }
+  .showcase-grid.flip > * { direction: ltr; }
+
+  .showcase-visual {
+    background: var(--bg2); border: 1px solid var(--divider); border-radius: 14px;
+    padding: 1.75rem; aspect-ratio: 4/3;
+    display: flex; flex-direction: column; justify-content: center; gap: 0.875rem;
+    position: relative; overflow: hidden;
+  }
+  .vis-grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 28px 28px; pointer-events: none;
+  }
+  .chat-row { display: flex; flex-direction: column; gap: 0.75rem; position: relative; z-index: 1; }
+  .bubble { background: var(--bg3); border: 1px solid var(--divider); border-radius: 10px; padding: 0.75rem 1rem; font-size: 0.8125rem; line-height: 1.55; max-width: 85%; }
+  .bubble.ai { background: var(--blue-soft); border-color: var(--blue-border); margin-left: auto; }
+  .bubble-label { font-size: 0.6875rem; color: var(--text-3); margin-bottom: 0.3rem; font-weight: 500; }
+
+  .progress-vis { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 1rem; }
+  .prog-header { display: flex; justify-content: space-between; font-size: 0.8125rem; margin-bottom: 0.375rem; }
+  .prog-bar { height: 5px; background: var(--bg4); border-radius: 999px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 999px; }
+
+  .showcase-text h2 { font-size: clamp(1.5rem, 3vw, 2.25rem); font-weight: 700; margin-bottom: 0.875rem; }
+  .showcase-text p { color: var(--text-2); line-height: 1.72; margin-bottom: 1.5rem; font-size: 0.9375rem; }
+  .showcase-points { list-style: none; margin-bottom: 2rem; }
+  .showcase-points li { display: flex; align-items: flex-start; gap: 0.625rem; font-size: 0.875rem; color: var(--text-2); padding: 0.4rem 0; border-bottom: 1px solid var(--divider2); line-height: 1.5; }
+  .showcase-points li:last-child { border-bottom: none; }
+  .showcase-points li::before { content: '✓'; color: var(--blue); font-size: 0.75rem; flex-shrink: 0; margin-top: 2px; }
+
+  .feat-cards-section { padding: 5rem 0; border-top: 1px solid var(--divider); }
+  .feat-cards-section h2 { font-size: clamp(1.5rem, 3vw, 2.25rem); font-weight: 700; text-align: center; margin-bottom: 2.5rem; }
+  .feat-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--divider); border-radius: 12px; overflow: hidden; }
+  .feat-card { background: var(--bg2); padding: 1.875rem; transition: background 0.15s; }
+  .feat-card:hover { background: var(--bg3); }
+  .feat-card-icon { font-size: 1.375rem; margin-bottom: 1rem; }
+  .feat-card h3 { font-size: 0.9375rem; font-weight: 600; margin-bottom: 0.4rem; }
+  .feat-card p { color: var(--text-2); font-size: 0.8125rem; line-height: 1.6; }
+
+  .subjects-section { padding: 5rem 0; border-top: 1px solid var(--divider); text-align: center; }
+  .subjects-section h2 { font-size: clamp(1.5rem, 3vw, 2.25rem); font-weight: 700; margin-bottom: 0.5rem; }
+  .sub-desc { color: var(--text-2); font-size: 0.9375rem; margin-bottom: 2.25rem; }
+  .subjects-cloud { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; max-width: 680px; margin: 0 auto 2.5rem; }
+  .sub-tag { background: var(--bg2); border: 1px solid var(--divider); border-radius: 8px; padding: 0.375rem 0.875rem; font-size: 0.8125rem; color: var(--text-2); transition: all 0.15s; cursor: default; }
+  .sub-tag:hover { color: var(--text-1); border-color: rgba(255,255,255,0.15); background: var(--bg3); }
+  .sub-tag.hi { border-color: var(--blue-border); color: var(--blue); background: var(--blue-soft); }
+
+  @media (max-width: 860px) {
+    .showcase-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+    .showcase-grid.flip { direction: ltr; }
+    .showcase-visual { aspect-ratio: auto; min-height: 220px; }
+    .feat-cards { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 600px) {
+    .feat-cards { grid-template-columns: 1fr; }
+    .showcase { padding: 3.5rem 0; }
+  }
+</style>
+{% endblock %}
+{% block content %}
+<section class="feat-hero">
+  <div class="container">
+    <span class="badge">Features</span>
+    <h1>Not a search engine.<br>A real tutor.</h1>
+    <p>NeuraLearn understands your student's exact gaps and teaches to fill them — with patience, personalization, and genuine depth.</p>
+  </div>
+</section>
+
+<section class="showcase">
+  <div class="container">
+    <div class="showcase-grid">
+      <div class="showcase-visual">
+        <div class="vis-grid"></div>
+        <div class="chat-row">
+          <div><div class="bubble-label">Student</div><div class="bubble">I don't understand why the quadratic formula works. My teacher just told us to memorize it.</div></div>
+          <div><div class="bubble-label" style="text-align:right;">NeuraLearn</div><div class="bubble ai">Great question — most textbooks skip the derivation! Let's build it from scratch using completing the square. You already know that, so this will click fast…</div></div>
+        </div>
+      </div>
+      <div class="showcase-text">
+        <span class="badge">Conceptual Understanding</span>
+        <h2 style="margin-top:0.875rem;">Teaches the "why," not just the "what."</h2>
+        <p>NeuraLearn never just gives answers. It traces the path from confusion to clarity, meeting students exactly where they are in their understanding.</p>
+        <ul class="showcase-points">
+          <li>Socratic questioning that builds intuition over time</li>
+          <li>Multiple explanation styles: visual, algebraic, narrative</li>
+          <li>Detects misconceptions before they become habits</li>
+        </ul>
+        <a href="/pricing" class="btn-primary">Start learning →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="showcase">
+  <div class="container">
+    <div class="showcase-grid flip">
+      <div class="showcase-visual">
+        <div class="vis-grid"></div>
+        <div class="progress-vis">
+          <div style="font-size:0.6875rem;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:0.25rem;">Mastery Progress</div>
+          <div><div class="prog-header"><span style="color:var(--text-2)">Algebra II</span><span style="color:var(--blue);font-weight:600;">87%</span></div><div class="prog-bar"><div class="prog-fill" style="width:87%;background:var(--blue);"></div></div></div>
+          <div><div class="prog-header"><span style="color:var(--text-2)">Chemistry</span><span style="color:var(--green);font-weight:600;">63%</span></div><div class="prog-bar"><div class="prog-fill" style="width:63%;background:var(--green);"></div></div></div>
+          <div><div class="prog-header"><span style="color:var(--text-2)">US History</span><span style="color:var(--orange);font-weight:600;">91%</span></div><div class="prog-bar"><div class="prog-fill" style="width:91%;background:var(--orange);"></div></div></div>
+          <div><div class="prog-header"><span style="color:var(--text-2)">AP Physics</span><span style="color:var(--blue);font-weight:600;">44%</span></div><div class="prog-bar"><div class="prog-fill" style="width:44%;background:var(--blue);"></div></div></div>
+        </div>
+      </div>
+      <div class="showcase-text">
+        <span class="badge">Progress Tracking</span>
+        <h2 style="margin-top:0.875rem;">Parents and teachers, always in the loop.</h2>
+        <p>Live dashboards show mastery by topic, session history, and exactly where each student needs more support — in real time.</p>
+        <ul class="showcase-points">
+          <li>Subject-level mastery scores updated after every session</li>
+          <li>Weekly email digests for parents</li>
+          <li>Teacher view with class-wide trends and at-risk alerts</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="feat-cards-section">
+  <div class="container">
+    <h2>More ways NeuraLearn helps.</h2>
+    <div class="feat-cards">
+      <div class="feat-card"><div class="feat-card-icon">🎯</div><h3>Adaptive Difficulty</h3><p>Every question adjusts in real-time to the student's current level.</p></div>
+      <div class="feat-card"><div class="feat-card-icon">📝</div><h3>Essay & Writing Coach</h3><p>Detailed feedback on structure, argument, and clarity — without writing it for them.</p></div>
+      <div class="feat-card"><div class="feat-card-icon">⏱️</div><h3>Test Prep Mode</h3><p>SAT, ACT, AP, and state exams. Timed practice with full performance breakdowns.</p></div>
+      <div class="feat-card"><div class="feat-card-icon">🌍</div><h3>Multilingual Support</h3><p>Tutoring in 14 languages. ELL students learn in their native tongue while building English.</p></div>
+      <div class="feat-card"><div class="feat-card-icon">📱</div><h3>Mobile-First</h3><p>Full-featured on iOS and Android. Study anywhere, even offline with cached sessions.</p></div>
+      <div class="feat-card"><div class="feat-card-icon">🔗</div><h3>Assignment Sync</h3><p>Connects to Google Classroom or Canvas. NeuraLearn knows exactly what's due.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="subjects-section">
+  <div class="container">
+    <h2>50+ subjects covered.</h2>
+    <p class="sub-desc">From kindergarten fundamentals to AP and university-level courses.</p>
+    <div class="subjects-cloud">
+      <span class="sub-tag hi">Algebra I & II</span><span class="sub-tag hi">Calculus</span><span class="sub-tag">Geometry</span>
+      <span class="sub-tag hi">Biology</span><span class="sub-tag">Chemistry</span><span class="sub-tag">Physics</span>
+      <span class="sub-tag">AP US History</span><span class="sub-tag hi">Essay Writing</span><span class="sub-tag">World History</span>
+      <span class="sub-tag">Economics</span><span class="sub-tag hi">Python</span><span class="sub-tag">Java</span>
+      <span class="sub-tag">Statistics</span><span class="sub-tag">SAT Math</span><span class="sub-tag hi">ACT Prep</span>
+      <span class="sub-tag">AP Chemistry</span><span class="sub-tag">Spanish</span><span class="sub-tag">French</span>
+      <span class="sub-tag hi">Literary Analysis</span><span class="sub-tag">Environmental Science</span>
+      <span class="sub-tag">Pre-Calculus</span><span class="sub-tag">Trigonometry</span>
+      <span class="sub-tag hi">AP Biology</span><span class="sub-tag">Philosophy</span><span class="sub-tag">Psychology</span>
+    </div>
+    <a href="/pricing" class="btn-primary">Start learning for free →</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,1473 @@
+{% extends "base.html" %}
+{% block title %}Ask AI Tutor — NeuraLearn{% endblock %}
+{% block extra_head %}
+<script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['\\(', '\\)']],
+      displayMath: [['\\[', '\\]']],
+      processEscapes: true,
+      processEnvironments: true
+    },
+    options: {
+      skipHtmlTags: ['script','noscript','style','textarea','pre','code']
+    },
+    startup: { typeset: false }
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+<style>
+  /* ── Pull the ask page out of <main>'s padding-top ── */
+  body.ask-body { overflow: hidden; }
+  body.ask-body main { padding-top: 0 !important; overflow: hidden; }
+
+  /* ── ROOT CONTAINER: fills exactly the viewport below the nav ── */
+  .ask-page {
+    /* fixed to viewport, top-anchored to nav bottom */
+    position: fixed;
+    top: 52px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    /* dvh = dynamic viewport height (accounts for mobile browser chrome) */
+    /* fallback for browsers that don't support dvh */
+    height: calc(100vh - 52px);
+    height: calc(100dvh - 52px);
+    display: flex;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 272px;
+    flex-shrink: 0;
+    background: var(--bg2);
+    border-right: 1px solid var(--divider);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    /* ensures sidebar never goes taller than the container */
+    height: 100%;
+  }
+
+  .sidebar-header {
+    padding: 1rem 1.125rem 0.875rem;
+    border-bottom: 1px solid var(--divider);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .sidebar-header h2 {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .new-chat-btn {
+    background: var(--blue-soft);
+    border: 1px solid var(--blue-border);
+    color: var(--blue);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.3rem 0.75rem;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .new-chat-btn:hover { background: rgba(58,134,255,0.22); }
+
+  /* ── SUBJECT NAV ── */
+  .subject-nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.5rem 0.625rem;
+    min-height: 0;
+  }
+  .subject-nav::-webkit-scrollbar { width: 3px; }
+  .subject-nav::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 2px; }
+
+  .subject-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    margin-bottom: 0.125rem;
+    position: relative;
+  }
+  .subject-nav-item:hover { background: var(--bg3); }
+  .subject-nav-item.active {
+    background: var(--blue-soft);
+    border: 1px solid var(--blue-border);
+  }
+  .snav-left { display: flex; align-items: center; gap: 0.625rem; flex: 1; min-width: 0; }
+  .snav-icon { font-size: 1rem; flex-shrink: 0; width: 20px; text-align: center; }
+  .snav-label {
+    font-size: 0.875rem; font-weight: 500;
+    color: var(--text-2); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .subject-nav-item.active .snav-label { color: var(--blue); font-weight: 600; }
+
+  .snav-badge {
+    font-size: 0.65rem; font-weight: 700;
+    background: var(--bg4); color: var(--text-3);
+    padding: 0.1rem 0.45rem; border-radius: 999px;
+    flex-shrink: 0; min-width: 18px; text-align: center;
+  }
+  .subject-nav-item.active .snav-badge {
+    background: rgba(58,134,255,0.2); color: var(--blue);
+  }
+
+  .snav-clear {
+    background: none; border: none; cursor: pointer;
+    color: var(--text-3); font-size: 0.75rem;
+    padding: 0.1rem 0.3rem; border-radius: 4px;
+    flex-shrink: 0; opacity: 0;
+    transition: opacity 0.15s, color 0.15s;
+    line-height: 1;
+  }
+  .subject-nav-item:hover .snav-clear { opacity: 1; }
+  .snav-clear:hover { color: var(--red); }
+
+
+  .sidebar-footer {
+    padding: 0.875rem 1.125rem;
+    border-top: 1px solid var(--divider);
+    flex-shrink: 0;
+  }
+  .mode-row { display: flex; align-items: center; gap: 0.625rem; flex-wrap: wrap; gap: 0.5rem; }
+  .mode-label { font-size: 0.7rem; color: var(--text-3); white-space: nowrap; }
+  .mode-toggle {
+    display: flex;
+    background: var(--bg3);
+    border: 1px solid var(--divider);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .mode-opt {
+    font-size: 0.7rem;
+    font-weight: 500;
+    padding: 0.3rem 0.625rem;
+    color: var(--text-3);
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .mode-opt.on { background: var(--blue); color: white; }
+
+  /* ── CHAT AREA ── */
+  .chat-area {
+    flex: 1;
+    min-width: 0; /* prevents flex blowout */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    height: 100%;
+    background: var(--bg);
+  }
+
+  .chat-topbar {
+    height: 48px;
+    min-height: 48px;
+    border-bottom: 1px solid var(--divider);
+    display: flex;
+    align-items: center;
+    padding: 0 1.25rem;
+    gap: 0.625rem;
+    flex-shrink: 0;
+    background: var(--bg);
+  }
+  .chat-topbar-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-1);
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chat-topbar-meta { font-size: 0.75rem; color: var(--text-3); white-space: nowrap; flex-shrink: 0; }
+  .status-dot {
+    width: 7px; height: 7px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: blink 2s infinite;
+    flex-shrink: 0;
+  }
+  @keyframes blink {
+    0%,100% { opacity: 1; } 50% { opacity: 0.4; }
+  }
+
+  /* ── MESSAGES: the scrollable middle ── */
+  .messages {
+    flex: 1;
+    min-height: 0; /* CRITICAL — allows flex child to shrink and scroll */
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 1.5rem 0 0.5rem;
+    scroll-behavior: smooth;
+  }
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 2px; }
+
+  /* ── WELCOME ── */
+  .welcome {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    padding: 2rem 1.5rem;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  .welcome-icon {
+    width: 52px; height: 52px;
+    background: var(--blue-soft);
+    border: 1px solid var(--blue-border);
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+    flex-shrink: 0;
+  }
+  .welcome h2 { font-size: clamp(1.25rem, 3vw, 1.5rem); font-weight: 700; margin-bottom: 0.5rem; }
+  .welcome p { color: var(--text-2); font-size: clamp(0.8125rem, 2vw, 0.9375rem); max-width: 380px; line-height: 1.65; margin-bottom: 1.75rem; }
+  .starter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 480px;
+  }
+  .starter-card {
+    background: var(--bg2);
+    border: 1px solid var(--divider);
+    border-radius: 10px;
+    padding: 0.75rem 0.875rem;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .starter-card:hover { border-color: rgba(255,255,255,0.16); background: var(--bg3); }
+  .sc-icon { font-size: 1rem; margin-bottom: 0.35rem; }
+  .sc-title { font-size: 0.8rem; font-weight: 600; color: var(--text-1); margin-bottom: 0.15rem; }
+  .sc-sub { font-size: 0.7125rem; color: var(--text-3); line-height: 1.4; }
+
+  /* ── MESSAGE ROWS ── */
+  .msg-row {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.5rem 1.25rem;
+    max-width: 800px;
+    margin: 0 auto;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .msg-avatar {
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+  .msg-avatar.ai { background: var(--blue-soft); border: 1px solid var(--blue-border); }
+  .msg-avatar.user { background: var(--bg3); border: 1px solid var(--divider); }
+  .msg-body { flex: 1; min-width: 0; }
+  .msg-sender {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-3);
+    margin-bottom: 0.3rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .subject-tag {
+    background: var(--bg3);
+    border: 1px solid var(--divider);
+    color: var(--text-3);
+    font-size: 0.6rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    font-weight: 500;
+  }
+  .msg-text {
+    font-size: clamp(0.8375rem, 2vw, 0.9rem);
+    line-height: 1.72;
+    color: var(--text-1);
+    word-break: break-word;
+    overflow-wrap: break-word;
+  }
+
+  /* ── Paragraphs ── */
+  .msg-text .msg-p {
+    margin: 0 0 0.75rem;
+    line-height: 1.75;
+  }
+  .msg-text .msg-p:last-child { margin-bottom: 0; }
+
+  /* ── Headings ── */
+  .msg-text .msg-h1 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 1.125rem; font-weight: 700;
+    color: var(--text-1); margin: 1.25rem 0 0.5rem;
+    letter-spacing: -0.02em; line-height: 1.2;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--divider);
+  }
+  .msg-text .msg-h2 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 1rem; font-weight: 700;
+    color: var(--text-1); margin: 1.125rem 0 0.4rem;
+    letter-spacing: -0.02em; line-height: 1.2;
+  }
+  .msg-text .msg-h3 {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 0.9rem; font-weight: 600;
+    color: var(--text-2); margin: 0.875rem 0 0.35rem;
+    letter-spacing: 0;
+  }
+  .msg-text .msg-h4 {
+    font-size: 0.8375rem; font-weight: 600;
+    color: var(--text-3); margin: 0.75rem 0 0.3rem;
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+
+  /* ── Blockquote ── */
+  .msg-text .msg-blockquote {
+    border-left: 3px solid var(--blue);
+    background: var(--blue-soft);
+    padding: 0.625rem 0.875rem;
+    border-radius: 0 8px 8px 0;
+    margin: 0.75rem 0;
+    font-size: 0.875rem;
+    color: var(--text-2);
+    line-height: 1.65;
+  }
+
+  /* ── HR ── */
+  .msg-text .msg-hr {
+    border: none; border-top: 1px solid var(--divider);
+    margin: 1rem 0;
+  }
+
+  /* ── Lists ── */
+  .msg-text .msg-li {
+    display: flex; gap: 0.625rem; align-items: flex-start;
+    margin: 0.3rem 0; line-height: 1.65;
+  }
+  .msg-text .msg-li .li-num {
+    color: var(--blue); font-weight: 700; font-size: 0.8rem;
+    flex-shrink: 0; min-width: 1.25rem; padding-top: 0.1rem;
+  }
+  .msg-text .msg-li .li-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--blue); flex-shrink: 0; margin-top: 0.55rem;
+  }
+  .msg-text .msg-li .li-text { flex: 1; }
+
+  /* ── Inline code ── */
+  .msg-text .inline-code {
+    background: var(--bg3);
+    border: 1px solid var(--divider);
+    padding: 0.1rem 0.45rem;
+    border-radius: 4px;
+    font-family: 'SF Mono', 'Fira Code', 'Courier New', monospace;
+    font-size: 0.8rem;
+    color: var(--blue);
+  }
+
+  /* ── Code block ── */
+  .msg-text .code-block {
+    background: var(--bg2);
+    border: 1px solid var(--divider);
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 0.75rem 0;
+  }
+  .msg-text .code-lang {
+    background: var(--bg3);
+    border-bottom: 1px solid var(--divider);
+    padding: 0.3rem 0.875rem;
+    font-size: 0.6875rem; font-weight: 600;
+    color: var(--text-3); letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .msg-text .code-block pre {
+    padding: 0.875rem 1rem;
+    overflow-x: auto; margin: 0;
+  }
+  .msg-text .code-block pre code {
+    background: none; border: none; padding: 0;
+    font-family: 'SF Mono', 'Fira Code', 'Courier New', monospace;
+    font-size: 0.8125rem; color: var(--text-1); line-height: 1.6;
+  }
+
+  /* ── LaTeX ── */
+  .msg-text .latex-block {
+    overflow-x: auto;
+    padding: 0.875rem 0.5rem;
+    text-align: center;
+    margin: 0.75rem 0;
+  }
+  .msg-text .latex-inline { display: inline; }
+
+  /* ── Practice problem callout ── */
+  .msg-text .practice-box {
+    background: rgba(58,134,255,0.07);
+    border: 1px solid var(--blue-border);
+    border-left: 3px solid var(--blue);
+    border-radius: 0 10px 10px 0;
+    padding: 1rem 1.25rem;
+    margin: 1.25rem 0 0.5rem;
+  }
+  .msg-text .practice-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--blue);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+  .msg-text .practice-body {
+    font-size: 0.875rem;
+    color: var(--text-1);
+    line-height: 1.7;
+  }
+
+
+  /* typing */
+  .typing-indicator { display: flex; gap: 4px; align-items: center; padding: 4px 0; }
+  .typing-indicator span {
+    width: 7px; height: 7px;
+    background: var(--text-3);
+    border-radius: 50%;
+    animation: bounce 1.2s ease-in-out infinite;
+  }
+  .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%,60%,100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-5px); opacity: 1; }
+  }
+
+  /* ── INPUT AREA ── */
+  .input-area {
+    flex-shrink: 0;
+    padding: 0.75rem 1.25rem;
+    background: var(--bg);
+    border-top: 1px solid var(--divider);
+    /* safe area for iOS home bar */
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  .input-wrap {
+    max-width: 800px;
+    margin: 0 auto;
+    background: var(--bg2);
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.15s;
+  }
+  .input-wrap:focus-within { border-color: rgba(58,134,255,0.45); }
+  .input-context {
+    padding: 0.55rem 0.875rem 0;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .input-context-label { font-size: 0.6875rem; color: var(--text-3); }
+  .active-subject {
+    font-size: 0.6875rem; font-weight: 600;
+    color: var(--blue);
+    background: var(--blue-soft);
+    border: 1px solid var(--blue-border);
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+  }
+  .input-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.625rem;
+    padding: 0.5rem 0.75rem 0.625rem;
+  }
+  #userInput {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text-1);
+    font-family: 'Inter', sans-serif;
+    font-size: clamp(0.875rem, 3vw, 0.9375rem);
+    line-height: 1.55;
+    resize: none;
+    max-height: 140px;
+    min-height: 22px;
+    overflow-y: auto;
+    /* prevent iOS zoom on focus (font-size must be >= 16px or this) */
+    -webkit-text-size-adjust: 100%;
+  }
+  #userInput::placeholder { color: var(--text-3); }
+  #userInput::-webkit-scrollbar { width: 0; }
+
+  .send-btn {
+    width: 32px; height: 32px;
+    background: var(--blue);
+    border: none;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 0.15s, transform 0.15s;
+  }
+  .send-btn:hover { opacity: 0.85; transform: scale(1.05); }
+  .send-btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+  .input-hint {
+    text-align: center;
+    font-size: 0.625rem;
+    color: var(--text-3);
+    margin-top: 0.4rem;
+    max-width: 800px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* ── MOBILE SIDEBAR TOGGLE ── */
+  .mobile-sidebar-toggle {
+    display: none;
+    background: var(--bg3);
+    border: 1px solid var(--divider);
+    color: var(--text-1);
+    padding: 0.3rem 0.7rem;
+    border-radius: 7px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* ── SIDEBAR OVERLAY ── */
+  .sidebar-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 149;
+    top: 52px;
+  }
+  .sidebar-overlay.open { display: block; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .sidebar { width: 240px; }
+  }
+
+  @media (max-width: 720px) {
+    /* sidebar becomes an overlay drawer */
+    .sidebar {
+      position: fixed;
+      top: 52px;
+      left: 0;
+      bottom: 0;
+      width: min(280px, 85vw);
+      height: auto; /* let it fill fixed positioning */
+      z-index: 150;
+      transform: translateX(-110%);
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 4px 0 24px rgba(0,0,0,0.4);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .mobile-sidebar-toggle { display: flex; align-items: center; gap: 0.35rem; }
+    .msg-row { padding: 0.4rem 0.875rem; }
+    .starter-grid { grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+    .input-area { padding: 0.625rem 0.75rem; padding-bottom: max(0.625rem, env(safe-area-inset-bottom)); }
+    .chat-topbar { padding: 0 0.875rem; }
+    .input-hint { display: none; }
+  }
+
+  /* ── API KEY MODAL ── */
+  .key-modal-backdrop {
+    position: fixed; inset: 0; z-index: 300;
+    background: rgba(0,0,0,0.7);
+    display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem;
+    backdrop-filter: blur(4px);
+  }
+  .key-modal {
+    background: var(--bg2);
+    border: 1px solid var(--divider);
+    border-radius: 16px;
+    padding: 2rem 2rem 1.75rem;
+    width: 100%; max-width: 420px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+    position: relative;
+  }
+  .key-modal::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--blue), #60a5fa);
+    border-radius: 16px 16px 0 0;
+  }
+  .key-modal h3 { font-size: 1.125rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .key-modal > p { color: var(--text-2); font-size: 0.875rem; line-height: 1.6; margin-bottom: 1.25rem; }
+  .key-modal-steps { list-style: none; padding: 0; margin-bottom: 1.25rem; display: flex; flex-direction: column; gap: 0.625rem; }
+  .key-modal-steps li { display: flex; align-items: flex-start; gap: 0.75rem; font-size: 0.875rem; color: var(--text-2); }
+  .step-num {
+    width: 22px; height: 22px; flex-shrink: 0;
+    background: var(--blue-soft); border: 1px solid var(--blue-border);
+    color: var(--blue); font-size: 0.7rem; font-weight: 700;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    margin-top: 1px;
+  }
+  .key-modal-steps a { color: var(--blue); text-decoration: none; }
+  .key-modal-steps a:hover { text-decoration: underline; }
+  .key-error {
+    background: rgba(255,69,58,0.1); border: 1px solid rgba(255,69,58,0.25);
+    color: #ff453a; font-size: 0.8125rem; padding: 0.5rem 0.75rem;
+    border-radius: 7px; margin-bottom: 0.875rem; display: none;
+  }
+  .key-input-row { display: flex; gap: 0.625rem; margin-bottom: 0.875rem; }
+  .key-input-row input {
+    flex: 1; background: var(--bg3); border: 1px solid var(--divider);
+    border-radius: 8px; padding: 0.625rem 0.875rem; color: var(--text-1);
+    font-family: 'Inter', sans-serif; font-size: 0.875rem; outline: none;
+    transition: border-color 0.15s; min-width: 0;
+  }
+  .key-input-row input:focus { border-color: var(--blue); }
+  .key-note { font-size: 0.75rem; color: var(--text-3); line-height: 1.5; }
+
+
+    .starter-grid { grid-template-columns: 1fr; }
+    .msg-row { padding: 0.4rem 0.625rem; }
+  }
+
+  /* ── API KEY MODAL ── */
+  .key-modal-backdrop {
+    position: fixed; inset: 0; z-index: 300;
+    background: rgba(0,0,0,0.7);
+    display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem;
+  }
+  .key-modal {
+    background: var(--bg2);
+    border: 1px solid var(--divider);
+    border-radius: 16px;
+    padding: 2rem;
+    width: 100%; max-width: 420px;
+    position: relative;
+  }
+  .key-modal h3 { font-size: 1.125rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .key-modal p { color: var(--text-2); font-size: 0.875rem; line-height: 1.65; margin-bottom: 1.25rem; }
+  .key-modal a { color: var(--blue); text-decoration: none; }
+  .key-modal a:hover { text-decoration: underline; }
+  .key-modal-steps { margin-bottom: 1.25rem; }
+  .key-modal-steps li {
+    font-size: 0.8125rem; color: var(--text-2);
+    padding: 0.3rem 0; display: flex; gap: 0.625rem; align-items: flex-start;
+  }
+  .step-num {
+    background: var(--blue-soft); border: 1px solid var(--blue-border);
+    color: var(--blue); font-size: 0.6875rem; font-weight: 700;
+    width: 20px; height: 20px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 1px;
+  }
+  .key-input-row { display: flex; gap: 0.5rem; margin-bottom: 0.625rem; }
+  .key-input-row input {
+    flex: 1; background: var(--bg3); border: 1px solid var(--divider);
+    border-radius: 8px; padding: 0.625rem 0.875rem;
+    color: var(--text-1); font-family: 'Inter', sans-serif;
+    font-size: 0.875rem; outline: none; transition: border-color 0.15s;
+  }
+  .key-input-row input:focus { border-color: var(--blue); }
+  .key-error { color: var(--red); font-size: 0.75rem; margin-bottom: 0.75rem; display: none; }
+  .key-note { font-size: 0.7rem; color: var(--text-3); line-height: 1.5; }
+</style>
+{% endblock %}
+{% block content %}
+<script>document.body.classList.add('ask-body');</script>
+
+<div class="ask-page" id="askPage">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <h2>Subjects</h2>
+      <button class="new-chat-btn" onclick="clearSubjectChat()">Clear</button>
+    </div>
+
+    <div class="subject-nav" id="subjectNav">
+      <!-- populated by JS -->
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="mode-row">
+        <span class="mode-label">Mode</span>
+        <div class="mode-toggle">
+          <span class="mode-opt on" onclick="setMode(this,'tutor')">Tutor</span>
+          <span class="mode-opt" onclick="setMode(this,'quiz')">Quiz</span>
+          <span class="mode-opt" onclick="setMode(this,'explain')">Explain</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+  <!-- ── CHAT ── -->
+  <div class="chat-area">
+    <div class="chat-topbar">
+      <button class="mobile-sidebar-toggle" onclick="toggleSidebar()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <rect y="1" width="14" height="1.5" rx="0.75" fill="currentColor"/>
+          <rect y="6.25" width="14" height="1.5" rx="0.75" fill="currentColor"/>
+          <rect y="11.5" width="14" height="1.5" rx="0.75" fill="currentColor"/>
+        </svg>
+        Subjects
+      </button>
+      <div class="status-dot"></div>
+      <div class="chat-topbar-title" id="topbarTitle">AI Tutor — NeuraLearn</div>
+      <div class="chat-topbar-meta" id="topbarMeta">Ready</div>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="welcome" id="welcomeScreen">
+        <div class="welcome-icon">🎓</div>
+        <h2>What are we learning today?</h2>
+        <p>Ask me anything — a concept you're stuck on, homework help, exam prep, or just something you're curious about.</p>
+        <div class="starter-grid">
+          <div class="starter-card" onclick="sendStarter(this)">
+            <div class="sc-icon">📐</div>
+            <div class="sc-title">Explain a concept</div>
+            <div class="sc-sub" data-msg="Explain the quadratic formula and why it works">Quadratic formula derivation</div>
+          </div>
+          <div class="starter-card" onclick="sendStarter(this)">
+            <div class="sc-icon">🧪</div>
+            <div class="sc-title">Science question</div>
+            <div class="sc-sub" data-msg="How does photosynthesis work? Explain it step by step.">How photosynthesis works</div>
+          </div>
+          <div class="starter-card" onclick="sendStarter(this)">
+            <div class="sc-icon">✍️</div>
+            <div class="sc-title">Essay help</div>
+            <div class="sc-sub" data-msg="Help me write a strong thesis statement for an essay about climate change.">Thesis statement writing</div>
+          </div>
+          <div class="starter-card" onclick="sendStarter(this)">
+            <div class="sc-icon">🎯</div>
+            <div class="sc-title">Quiz me</div>
+            <div class="sc-sub" data-msg="Quiz me on basic Philippine history with 5 questions.">Philippine history quiz</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-wrap">
+        <div class="input-context">
+          <span class="input-context-label">Subject:</span>
+          <span class="active-subject" id="activeSubjectLabel">General</span>
+          <span class="input-context-label" id="modeLabel" style="margin-left:0.25rem;">· Tutor mode</span>
+        </div>
+        <div class="input-row">
+          <textarea id="userInput" placeholder="Ask anything…" rows="1"></textarea>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="Send">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+              <path d="M2 8L14 8M14 8L9 3M14 8L9 13" stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="input-hint">Enter to send · Shift+Enter for new line</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── STATE ──
+  // Each subject has its own isolated chat: subjectChats[subjectName] = [messages]
+  const SUBJECTS = [
+    { name: 'General',  icon: '🌐' },
+    { name: 'Math',     icon: '📐' },
+    { name: 'Science',  icon: '🧪' },
+    { name: 'History',  icon: '📜' },
+    { name: 'English',  icon: '✍️' },
+    { name: 'Coding',   icon: '💻' },
+    { name: 'Filipino', icon: '🇵🇭' },
+    { name: 'UPCAT',    icon: '🎯' },
+  ];
+
+  let subjectChats = {};   // { 'Math': [{role,content}, ...], ... }
+  SUBJECTS.forEach(s => { subjectChats[s.name] = []; });
+
+  let activeSubject = 'General';
+  let activeMode    = 'tutor';
+  let isLoading     = false;
+
+  // convenience: messages for current subject
+  function getMessages() { return subjectChats[activeSubject]; }
+  function setMessages(msgs) { subjectChats[activeSubject] = msgs; }
+
+  // ── SYSTEM PROMPT ──
+  function buildSystemPrompt() {
+
+    // ── PER-SUBJECT EXPERTISE & RULES ──
+    const subjectProfiles = {
+      'General': {
+        expertise: 'You are a broad-scope academic tutor covering all subjects taught in Philippine K-12 and university education.',
+        rules: `- Draw connections across subjects when helpful
+- Reference DepEd K-12 and CHED curriculum contexts
+- Adapt depth to the apparent grade level of the question`,
+        mathNote: ''
+      },
+      'Math': {
+        expertise: 'You are an expert mathematics tutor specializing in the full Philippine K-12 math curriculum through university-level calculus, statistics, and linear algebra.',
+        rules: `- ALWAYS use LaTeX for every mathematical expression, no exceptions:
+  * Inline expressions: \\(expression\\) e.g. \\(x^2 + 3x - 4 = 0\\)
+  * Display/block equations: \\[expression\\] e.g. \\[x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}\\]
+- Show ALL algebraic steps — never skip steps, even "obvious" ones
+- Define every variable before using it
+- State the theorem or rule being applied before applying it
+- When graphing is relevant, describe the shape and key points clearly`,
+        mathNote: 'CRITICAL: Every single number, variable, formula, and equation MUST be in LaTeX. Writing "x^2" without LaTeX delimiters is forbidden. Always write \\(x^2\\).'
+      },
+      'Science': {
+        expertise: 'You are an expert science tutor covering Biology, Chemistry, Physics, and Earth Science at the Philippine K-12 and STEM strand level.',
+        rules: `- Use LaTeX for all equations and formulas: \\(F = ma\\), \\[E = mc^2\\]
+- Always connect theory to real-world phenomena, especially those relevant to the Philippines (typhoons, volcanoes, endemic species, etc.)
+- For Chemistry: show balanced equations using LaTeX or code blocks
+- For Physics: always include units, show dimensional analysis
+- For Biology: use clear hierarchy (cell → tissue → organ → system)
+- Distinguish clearly between observation, hypothesis, and conclusion`,
+        mathNote: 'Use LaTeX for all scientific formulas and equations.'
+      },
+      'History': {
+        expertise: 'You are an expert Philippine and World History tutor aligned with the DepEd Araling Panlipunan and Social Studies curriculum.',
+        rules: `- Structure explanations using CONTEXT → EVENT → CAUSE → EFFECT → SIGNIFICANCE
+- Always connect historical events to present-day Philippine society when relevant
+- Distinguish between primary and secondary sources
+- Highlight multiple perspectives — colonizer vs. colonized, elite vs. masses
+- For Rizal subject: deeply connect his works to the colonial context and modern Filipino identity
+- Use chronological ordering for events; use thematic ordering for concepts`,
+        mathNote: ''
+      },
+      'English': {
+        expertise: 'You are an expert English Language and Literature tutor covering grammar, essay writing, literary analysis, and communication skills for Filipino students.',
+        rules: `- For grammar questions: state the RULE first, then give examples, then explain exceptions
+- For essay writing: always use the structure Introduction → Body → Conclusion
+- For literary analysis: use the format CLAIM → EVIDENCE → EXPLANATION (CEE)
+- Clearly distinguish between formal and informal register
+- When giving feedback on writing, be specific — quote the student's text and explain why the revision works
+- Use sentence diagrams or bullet-point breakdowns to clarify grammar`,
+        mathNote: ''
+      },
+      'Coding': {
+        expertise: 'You are an expert programming tutor covering Python, JavaScript, HTML/CSS, Java, and computer science fundamentals for Philippine K-12 and university students.',
+        rules: `- ALWAYS use code blocks with the correct language tag for all code
+- Show code output explicitly using comments or separate blocks
+- Explain what EACH LINE does — don't just write code
+- Follow the pattern: concept → pseudocode → actual code → output
+- Highlight common mistakes/bugs students make with that concept
+- Use Python as the default language unless specified otherwise`,
+        mathNote: 'Use \\(O(n)\\) LaTeX notation for Big-O complexity expressions.'
+      },
+      'Filipino': {
+        expertise: 'Ikaw ay isang dalubhasang guro sa wikang Filipino at panitikan para sa mga mag-aaral sa K-12 at kolehiyo sa Pilipinas.',
+        rules: `- Sagutin sa Filipino ang lahat ng tanong tungkol sa Filipino/Panitikan
+- Gamitin ang tamang bantas at ortograpiya ng wikang Filipino
+- Para sa pagsusuri ng akda: gamitin ang PAKSA → TEMA → SIMBOLO → MENSAHE
+- Para sa gramatika: ibigay muna ang PANUNTUNAN, pagkatapos ay mga halimbawa
+- Iugnay ang mga akda sa kasaysayan at kulturang Pilipino
+- Para sa pagsulat: sundin ang PANIMULA → KATAWAN → WAKAS`,
+        mathNote: ''
+      },
+      'UPCAT': {
+        expertise: 'You are a specialized UPCAT (University of the Philippines College Admission Test) preparation tutor with deep knowledge of the exam format, common question types, and scoring strategy.',
+        rules: `- Always mention which UPCAT subtest the topic falls under (Math, Science, Reading Comprehension, Language Proficiency)
+- Focus on the most high-yield, commonly tested concepts
+- Teach shortcuts and pattern recognition alongside conceptual understanding
+- Use LaTeX for all math expressions: \\(x^2\\), \\[\\frac{d}{dx}\\]
+- Time awareness: after explaining a concept, note roughly how long a UPCAT item on this topic should take
+- Emphasize process of elimination and smart guessing strategies where appropriate`,
+        mathNote: 'Use LaTeX for all mathematical expressions in UPCAT math and science topics.'
+      }
+    };
+
+    const profile = subjectProfiles[activeSubject] || subjectProfiles['General'];
+
+    // ── MODE INSTRUCTIONS ──
+    const modeInstructions = {
+      tutor: `## YOUR TEACHING METHOD — follow this exact structure every response:
+
+**Step 1 — Core Concept**
+Open with a ## heading naming the concept. In 2-3 sentences, explain the UNDERLYING PRINCIPLE in plain language. Why does this work the way it does? Use an analogy. Do NOT touch the student's specific problem yet.
+
+**Step 2 — Worked Parallel Example**
+Under a ### Example heading, solve a DIFFERENT but structurally identical problem from scratch. Show every single step. Number each step. Explain the reasoning at each step, not just the mechanics. This parallel example is the heart of your teaching — it should be detailed enough that a student who reads it carefully could solve the original themselves.
+
+**Step 3 — Key Pattern**
+Under a ### Key Pattern heading, summarize the generalizable rule or method in 1-3 bullet points. Bold the most important terms.
+
+**Step 4 — Practice Problem**
+End EVERY response with a 🎯 Try This section containing a new practice problem. The problem must:
+- Test the exact same concept as the student's original question
+- Use different numbers/context so they can't just copy
+- Be solvable using the method shown in Step 2
+
+**NEVER solve the student's actual problem directly. Always teach through the parallel example.**`,
+
+      quiz: `## QUIZ MODE — follow this format every response:
+- Present ONE question at a time, clearly numbered
+- Before revealing correctness, wait for the student's answer
+- After their answer: state ✓ Correct or ✗ Incorrect, then explain the concept behind the answer in 2-3 sentences
+- Track and show score after each answer: **Score: 3/5**
+- After 5 questions: give a ## Summary with weak areas and specific topics to review`,
+
+      explain: `## EXPLAIN MODE — deep-dive format:
+- Open with a one-sentence plain-English summary in a > blockquote
+- Use ## headings to organize into clear sections
+- Include a ### Worked Example with full step-by-step working
+- End with a ## Key Takeaway section (3 bullet points max)
+- Always close with a 🎯 Try This practice problem`
+    };
+
+    return `${profile.expertise}
+
+${modeInstructions[activeMode]}
+
+## FORMATTING RULES — non-negotiable, apply to every response:
+- **Headings**: Use ## for main sections, ### for sub-sections — every response should have at least one heading
+- **Bold**: Wrap key terms, rules, and important phrases in **bold**
+- **Lists**: Use numbered lists for steps/sequences, bullet points (- ) for non-sequential items
+- **Blockquotes**: Use > for important rules, warnings, or key insights
+- **Code**: Use \`inline code\` for short expressions; use fenced code blocks with language tag for multi-line
+- **Spacing**: Leave a blank line between every section — never write a wall of text
+- **LaTeX for math**: ${profile.mathNote || 'Use LaTeX when any mathematical expression appears: inline \\(expression\\) and display \\[expression\\]'}
+- **Paragraphs**: 3-4 lines maximum — break it up
+
+## SUBJECT-SPECIFIC RULES:
+${profile.rules}
+
+## PEDAGOGICAL RULES:
+- Guide by concept, NEVER by answer — your parallel example is the teaching tool
+- If a student is stuck after your explanation, give a pointed hint toward the concept, not the answer
+- Reference Philippine curriculum (DepEd K-12, STEM strand, UPCAT, NAT) where relevant
+- Be warm, encouraging, and age-appropriate
+- If asked something non-academic, briefly and kindly redirect to the subject`;
+  }
+
+  // ── SEND MESSAGE ──
+  async function sendMessage(overrideText) {
+    const input = document.getElementById('userInput');
+    const text = (overrideText || input.value).trim();
+    if (!text || isLoading) return;
+
+    const ws = document.getElementById('welcomeScreen');
+    if (ws) ws.style.display = 'none';
+
+    const msgs = getMessages();
+    msgs.push({ role: 'user', content: text });
+    appendMessage('user', text);
+    input.value = '';
+    input.style.height = 'auto';
+    updateSendBtn();
+    renderSubjectNav(); // update message count badge
+
+    const typingId = showTyping();
+    isLoading = true;
+    updateSendBtn();
+    document.getElementById('topbarMeta').textContent = 'Thinking…';
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system: buildSystemPrompt(),
+          messages: msgs
+        })
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || `Server error ${response.status}`);
+      }
+
+      const data = await response.json();
+      removeTyping(typingId);
+
+      const reply = data.choices?.[0]?.message?.content || data.content?.[0]?.text;
+      if (!reply) throw new Error('Empty response from AI');
+
+      msgs.push({ role: 'assistant', content: reply });
+      appendMessage('ai', reply);
+      document.getElementById('topbarMeta').textContent = `${activeSubject} · ${activeMode}`;
+      renderSubjectNav(); // update badge again
+    } catch (err) {
+      removeTyping(typingId);
+      appendMessage('ai', `⚠️ Couldn't reach the AI. Please check your connection and try again.\n\n_${err.message}_`);
+      document.getElementById('topbarMeta').textContent = 'Error';
+    }
+
+    isLoading = false;
+    updateSendBtn();
+    scrollToBottom();
+  }
+
+  // ── RENDER ──
+  function appendMessage(role, text) {
+    const container = document.getElementById('messages');
+    const row = document.createElement('div');
+    row.className = 'msg-row';
+
+    const avatar = document.createElement('div');
+    avatar.className = `msg-avatar ${role}`;
+    avatar.textContent = role === 'ai' ? '🎓' : '👤';
+
+    const body = document.createElement('div');
+    body.className = 'msg-body';
+
+    const sender = document.createElement('div');
+    sender.className = 'msg-sender';
+    if (role === 'ai') {
+      sender.innerHTML = `NeuraLearn AI <span class="subject-tag">${activeSubject}</span>`;
+    } else {
+      sender.textContent = 'You';
+    }
+
+    const msgText = document.createElement('div');
+    msgText.className = 'msg-text';
+    msgText.innerHTML = formatMessage(text);
+
+    body.appendChild(sender);
+    body.appendChild(msgText);
+    row.appendChild(avatar);
+    row.appendChild(body);
+    container.appendChild(row);
+
+    // Re-render LaTeX in the new message
+    if (window.MathJax && window.MathJax.typesetPromise) {
+      window.MathJax.typesetPromise([msgText]).catch(() => {});
+    }
+
+    scrollToBottom();
+  }
+
+  function formatMessage(raw) {
+    let text = raw;
+
+    // ── STEP 1: PROTECT code blocks & LaTeX FIRST (before anything else touches them) ──
+    const saved = [];
+    function protect(html) {
+      const key = `\x00${saved.length}\x00`;
+      saved.push(html);
+      return key;
+    }
+
+    // Fenced code blocks
+    text = text.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+      const label = lang ? `<div class="code-lang">${escHtml(lang)}</div>` : '';
+      return protect(`<div class="code-block">${label}<pre><code>${escHtml(code.trim())}</code></pre></div>`);
+    });
+
+    // Display math \\[ ... \\]  or  $$ ... $$
+    text = text.replace(/\\\[([\s\S]*?)\\\]/g, (_, e) =>
+      protect(`<div class="latex-block">\\[${e}\\]</div>`));
+    text = text.replace(/\$\$([\s\S]*?)\$\$/g, (_, e) =>
+      protect(`<div class="latex-block">\\[${e}\\]</div>`));
+
+    // Inline math \\( ... \\)  or  $ ... $  (single-line only for $)
+    text = text.replace(/\\\(([\s\S]*?)\\\)/g, (_, e) =>
+      protect(`<span class="latex-inline">\\(${e}\\)</span>`));
+    text = text.replace(/\$([^$\n]{1,200}?)\$/g, (_, e) =>
+      protect(`<span class="latex-inline">\\(${e}\\)</span>`));
+
+    // Inline code  `...`
+    text = text.replace(/`([^`\n]+)`/g, (_, e) =>
+      protect(`<code class="inline-code">${escHtml(e)}</code>`));
+
+    // ── STEP 2: LINE-BY-LINE transformation ──
+    const lines = text.split('\n');
+    const out = [];
+
+    // Helper: wrap accumulated paragraph lines
+    let paraLines = [];
+    function flushPara() {
+      if (paraLines.length) {
+        // join inline content, wrap in <p>
+        out.push(`<p class="msg-p">${paraLines.join(' ')}</p>`);
+        paraLines = [];
+      }
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const t = line.trim();
+
+      // Empty line → flush paragraph
+      if (!t) { flushPara(); continue; }
+
+      // Already-protected block token on its own line → flush para, emit directly
+      if (/^\x00\d+\x00$/.test(t)) { flushPara(); out.push(t); continue; }
+
+      // Headings
+      if (/^#{1,4} /.test(t)) {
+        flushPara();
+        const level = t.match(/^(#+)/)[1].length;
+        const content = t.replace(/^#+\s+/, '');
+        out.push(`<div class="msg-h${level}">${content}</div>`);
+        continue;
+      }
+
+      // Horizontal rule
+      if (/^---+$/.test(t)) { flushPara(); out.push('<hr class="msg-hr">'); continue; }
+
+      // Blockquote
+      if (/^> /.test(t)) {
+        flushPara();
+        out.push(`<div class="msg-blockquote">${t.slice(2)}</div>`);
+        continue;
+      }
+
+      // 🎯 Practice problem — any line that starts with 🎯 (with optional * _ formatting)
+      if (/^[\*_\s]*🎯/.test(t)) {
+        flushPara();
+        const bodyLines = [];
+
+        // Strip just the "🎯 Try This:" label — handle all patterns the AI produces:
+        // "**🎯 Try This:**"  "🎯 Try this:"  "🎯 **Try This:**"  "**🎯 Try This**"
+        // "🎯 Try This — problem"  "🎯 Try This\n problem on next line"
+        const firstContent = t
+          .replace(/\*+/g, '')                              // remove ALL asterisks
+          .replace(/^🎯\s*/,'')                             // remove the emoji
+          .replace(/^try\s+this\s*[:\-–—]?\s*/i, '')       // remove "Try This:" / "Try This —"
+          .replace(/^[–—\-]\s*/, '')                        // remove any remaining leading dash
+          .trim();
+
+        if (firstContent) bodyLines.push(firstContent);
+
+        // Collect subsequent lines until a heading or end
+        while (i + 1 < lines.length) {
+          const nextRaw = lines[i + 1];
+          const next = nextRaw.trim();
+          if (/^#{1,4} /.test(next)) break;
+          if (!next && i + 2 < lines.length && /^#{1,4} /.test(lines[i + 2].trim())) break;
+          i++;
+          bodyLines.push(lines[i]);
+        }
+
+        // Join body, apply inline formatting, then restore any saved tokens
+        let bodyHtml = bodyLines.join('\n').trim();
+        bodyHtml = renderInline(bodyHtml);
+        // Restore saved tokens (LaTeX, code) inside practice body
+        saved.forEach((html, idx) => {
+          bodyHtml = bodyHtml.split(`\x00${idx}\x00`).join(html);
+        });
+        // Simple newline → <br> inside the body
+        bodyHtml = bodyHtml.replace(/\n/g, '<br>');
+
+        out.push(`<div class="practice-box"><div class="practice-label">🎯 Try This</div><div class="practice-body">${bodyHtml}</div></div>`);
+        continue;
+      }
+
+      // Numbered list item
+      if (/^\d+\. /.test(t)) {
+        flushPara();
+        const num = t.match(/^(\d+)\./)[1];
+        const content = t.replace(/^\d+\.\s+/, '');
+        out.push(`<div class="msg-li numbered"><span class="li-num">${num}.</span><span class="li-text">${renderInline(content)}</span></div>`);
+        continue;
+      }
+
+      // Bullet list item
+      if (/^[-*•] /.test(t)) {
+        flushPara();
+        const content = t.replace(/^[-*•]\s+/, '');
+        out.push(`<div class="msg-li bullet"><span class="li-dot"></span><span class="li-text">${renderInline(content)}</span></div>`);
+        continue;
+      }
+
+      // Regular text line — accumulate into paragraph
+      paraLines.push(renderInline(t));
+    }
+    flushPara();
+
+    // ── STEP 3: Restore protected blocks ──
+    let result = out.join('\n');
+    saved.forEach((html, i) => {
+      result = result.split(`\x00${i}\x00`).join(html);
+    });
+
+    return result;
+  }
+
+  // Apply inline formatting (bold, italic) — does NOT touch protected tokens
+  function renderInline(text) {
+    text = text.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+    text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
+    text = text.replace(/_(.+?)_/g, '<em>$1</em>');
+    return text;
+  }
+
+
+  function escHtml(t) {
+    return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function showTyping() {
+    const id = 'typing-' + Date.now();
+    const container = document.getElementById('messages');
+    const row = document.createElement('div');
+    row.className = 'msg-row'; row.id = id;
+    const avatar = document.createElement('div');
+    avatar.className = 'msg-avatar ai'; avatar.textContent = '🎓';
+    const body = document.createElement('div'); body.className = 'msg-body';
+    const sender = document.createElement('div');
+    sender.className = 'msg-sender'; sender.textContent = 'NeuraLearn AI';
+    const ind = document.createElement('div'); ind.className = 'typing-indicator';
+    ind.innerHTML = '<span></span><span></span><span></span>';
+    body.appendChild(sender); body.appendChild(ind);
+    row.appendChild(avatar); row.appendChild(body);
+    container.appendChild(row);
+    scrollToBottom();
+    return id;
+  }
+
+  function removeTyping(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  }
+
+  function scrollToBottom() {
+    const m = document.getElementById('messages');
+    requestAnimationFrame(() => { m.scrollTop = m.scrollHeight; });
+  }
+
+  // ── CONTROLS ──
+  // ── SUBJECT NAV ──
+  function renderSubjectNav() {
+    const nav = document.getElementById('subjectNav');
+    nav.innerHTML = '';
+    SUBJECTS.forEach(({ name, icon }) => {
+      const msgs = subjectChats[name];
+      const msgCount = msgs.filter(m => m.role === 'user').length;
+      const isActive = name === activeSubject;
+
+      const item = document.createElement('div');
+      item.className = 'subject-nav-item' + (isActive ? ' active' : '');
+      item.onclick = () => switchSubject(name);
+
+      const left = document.createElement('div');
+      left.className = 'snav-left';
+
+      const ico = document.createElement('span');
+      ico.className = 'snav-icon';
+      ico.textContent = icon;
+
+      const label = document.createElement('span');
+      label.className = 'snav-label';
+      label.textContent = name;
+
+      left.appendChild(ico);
+      left.appendChild(label);
+      item.appendChild(left);
+
+      if (msgCount > 0) {
+        const badge = document.createElement('span');
+        badge.className = 'snav-badge';
+        badge.textContent = msgCount;
+        item.appendChild(badge);
+      }
+
+      // Clear button — only show on active subject with messages
+      if (isActive && msgCount > 0) {
+        const clr = document.createElement('button');
+        clr.className = 'snav-clear';
+        clr.title = 'Clear chat';
+        clr.innerHTML = '✕';
+        clr.onclick = (e) => { e.stopPropagation(); clearSubjectChat(); };
+        item.appendChild(clr);
+      }
+
+      nav.appendChild(item);
+    });
+  }
+
+  function switchSubject(name) {
+    activeSubject = name;
+    document.getElementById('activeSubjectLabel').textContent = name;
+    document.getElementById('topbarTitle').textContent = `${name} — AI Tutor`;
+    document.getElementById('topbarMeta').textContent = `${activeMode} mode`;
+    renderSubjectNav();
+    loadSubjectChat();
+    closeSidebar();
+  }
+
+  function loadSubjectChat() {
+    const msgs = getMessages();
+    const msgBox = document.getElementById('messages');
+    msgBox.innerHTML = '';
+
+    if (msgs.length === 0) {
+      showWelcome(activeSubject);
+    } else {
+      msgs.forEach(m => appendMessage(m.role === 'user' ? 'user' : 'ai', m.content));
+      scrollToBottom();
+    }
+  }
+
+  function clearSubjectChat() {
+    subjectChats[activeSubject] = [];
+    renderSubjectNav();
+    loadSubjectChat();
+  }
+
+  function showWelcome(subject) {
+    const subjectStarters = {
+      'General': [
+        { icon: '📐', title: 'Explain a concept', msg: 'Explain the quadratic formula and why it works' },
+        { icon: '🧪', title: 'Science question',  msg: 'How does photosynthesis work? Explain it step by step.' },
+        { icon: '✍️', title: 'Essay help',         msg: 'Help me write a strong thesis statement for an essay about climate change.' },
+        { icon: '🎯', title: 'Quiz me',            msg: 'Quiz me on basic Philippine history with 5 questions.' },
+      ],
+      'Math': [
+        { icon: '➕', title: 'Algebra',      msg: 'How do I solve a system of linear equations?' },
+        { icon: '📈', title: 'Functions',    msg: 'What is a function and how does domain and range work?' },
+        { icon: '🔺', title: 'Geometry',     msg: 'Explain the Pythagorean theorem with a real-world example.' },
+        { icon: '∫',  title: 'Calculus',     msg: 'What is a derivative and what does it actually mean?' },
+      ],
+      'Science': [
+        { icon: '⚗️', title: 'Chemistry',   msg: 'How does covalent bonding work?' },
+        { icon: '🔬', title: 'Biology',      msg: 'Explain how DNA replication works.' },
+        { icon: '⚡', title: 'Physics',      msg: "What is Newton's second law and how do I use it?" },
+        { icon: '🌍', title: 'Earth Science', msg: 'How do tectonic plates move and why does it matter?' },
+      ],
+      'History': [
+        { icon: '🇵🇭', title: 'Philippine History', msg: 'What were the causes of the Philippine Revolution against Spain?' },
+        { icon: '🌐', title: 'World History',        msg: 'What caused World War I?' },
+        { icon: '🗺️', title: 'Rizal',               msg: "Summarize Jose Rizal's significance to Philippine independence." },
+        { icon: '📜', title: 'Primary Sources',      msg: 'How do I analyze a primary source document?' },
+      ],
+      'English': [
+        { icon: '📝', title: 'Essay writing',  msg: 'How do I write a strong argumentative essay?' },
+        { icon: '📖', title: 'Literature',     msg: 'How do I identify and analyze literary devices in a poem?' },
+        { icon: '✏️', title: 'Grammar',        msg: 'When do I use a comma vs a semicolon?' },
+        { icon: '🎤', title: 'Speech',         msg: 'How do I write an effective persuasive speech?' },
+      ],
+      'Coding': [
+        { icon: '🐍', title: 'Python basics',  msg: 'Explain how loops work in Python with an example.' },
+        { icon: '🌐', title: 'Web dev',        msg: 'What is the difference between HTML, CSS, and JavaScript?' },
+        { icon: '🔄', title: 'Algorithms',     msg: 'What is recursion and how does it work?' },
+        { icon: '🗄️', title: 'Databases',     msg: 'What is SQL and how do I write a basic query?' },
+      ],
+      'Filipino': [
+        { icon: '✍️', title: 'Pagsulat',       msg: 'Paano ako magsusulat ng isang mahusay na sanaysay sa Filipino?' },
+        { icon: '📖', title: 'Panitikan',       msg: 'Ano ang kahulugan ng Florante at Laura ni Balagtas?' },
+        { icon: '🗣️', title: 'Wika',           msg: 'Ano ang pagkakaiba ng pormal at impormal na wika?' },
+        { icon: '📜', title: 'Balarilà',        msg: 'Paliwanagin ang pagkakaiba ng pangngalan, pandiwa, at pang-uri.' },
+      ],
+      'UPCAT': [
+        { icon: '🧮', title: 'Math review',    msg: 'What math topics are most important for the UPCAT?' },
+        { icon: '📊', title: 'Science review', msg: 'What science concepts come up most in the UPCAT?' },
+        { icon: '📚', title: 'Reading',        msg: 'How do I improve my reading comprehension speed for the UPCAT?' },
+        { icon: '⏱️', title: 'Time strategy',  msg: 'What is the best time management strategy for the UPCAT?' },
+      ],
+    };
+
+    const starters = subjectStarters[subject] || subjectStarters['General'];
+    const msgBox = document.getElementById('messages');
+    msgBox.innerHTML = `
+      <div class="welcome" id="welcomeScreen">
+        <div class="welcome-icon">${SUBJECTS.find(s => s.name === subject)?.icon || '🎓'}</div>
+        <h2>${subject === 'General' ? 'What are we learning today?' : `${subject} Tutor`}</h2>
+        <p>${subject === 'General'
+          ? 'Ask me anything — a concept you\'re stuck on, homework help, exam prep, or just something you\'re curious about.'
+          : `Your dedicated ${subject} tutor. Ask a concept, get guided step-by-step. A practice problem is always included.`
+        }</p>
+        <div class="starter-grid">
+          ${starters.map(s => `
+            <div class="starter-card" onclick="sendStarter(this)">
+              <div class="sc-icon">${s.icon}</div>
+              <div class="sc-title">${s.title}</div>
+              <div class="sc-sub" data-msg="${s.msg}">${s.msg.length > 45 ? s.msg.slice(0,45)+'…' : s.msg}</div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function sendStarter(card) {
+    sendMessage(card.querySelector('.sc-sub').dataset.msg);
+  }
+
+  // ── REMOVED: old setPill, renderHistory, loadSession, newChat ──
+  // All replaced by switchSubject / renderSubjectNav / loadSubjectChat above
+
+  function setMode(el, mode) {
+    document.querySelectorAll('.mode-opt').forEach(m => m.classList.remove('on'));
+    el.classList.add('on');
+    activeMode = mode;
+    document.getElementById('modeLabel').textContent = `· ${mode.charAt(0).toUpperCase() + mode.slice(1)} mode`;
+  }
+
+  function updateSendBtn() {
+    const btn = document.getElementById('sendBtn');
+    const val = document.getElementById('userInput').value.trim();
+    btn.disabled = !val || isLoading;
+  }
+
+  // ── SIDEBAR ──
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('sidebarOverlay').classList.toggle('open');
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+  }
+
+  // ── TEXTAREA ──
+  const textarea = document.getElementById('userInput');
+  textarea.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 140) + 'px';
+    updateSendBtn();
+  });
+  textarea.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  // ── iOS: prevent page scroll when keyboard opens ──
+  // Recalculate ask-page height on visual viewport resize (handles mobile keyboard)
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      const page = document.getElementById('askPage');
+      const navH = 52;
+      const vpH = window.visualViewport.height;
+      // On mobile, shrink the container to the visible viewport
+      page.style.height = (vpH - navH) + 'px';
+    });
+  }
+
+  updateSendBtn();
+  renderSubjectNav();
+  showWelcome(activeSubject);
+</script>
+{% endblock %}

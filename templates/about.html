@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}About — NeuraLearn{% endblock %}
+{% block extra_head %}
+<style>
+  .about-hero { padding: 4.5rem 0 4rem; }
+  .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: start; }
+  .about-hero h1 { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 800; line-height: 1.08; margin: 0.875rem 0 1.125rem; }
+  .about-hero h1 em { font-style: normal; color: var(--blue); }
+  .about-hero p { color: var(--text-2); line-height: 1.72; margin-bottom: 1rem; font-size: clamp(0.875rem, 2vw, 0.9375rem); }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--divider); border: 1px solid var(--divider); border-radius: 12px; overflow: hidden; }
+  .stat-box { background: var(--bg2); padding: 1.75rem 1.5rem; }
+  .stat-box .num { font-family: 'Bricolage Grotesque', sans-serif; font-size: clamp(1.75rem, 4vw, 2.25rem); font-weight: 800; letter-spacing: -0.04em; color: var(--blue); line-height: 1; }
+  .stat-box .lbl { font-size: 0.8125rem; color: var(--text-3); margin-top: 0.3rem; }
+
+  .mission { padding: 5rem 0; border-top: 1px solid var(--divider); }
+  .mission-inner { max-width: 640px; margin: 0 auto; text-align: center; }
+  .mission-inner h2 { font-size: clamp(1.75rem, 4vw, 2.75rem); font-weight: 700; margin: 0.875rem 0 1.5rem; }
+  .mission-inner p { color: var(--text-2); line-height: 1.75; margin-bottom: 1rem; font-size: 0.9375rem; }
+
+  .team { padding: 5rem 0; border-top: 1px solid var(--divider); }
+  .team h2 { font-size: clamp(1.5rem, 3.5vw, 2.25rem); font-weight: 700; text-align: center; margin-bottom: 2.5rem; }
+  .team-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+  .team-card { background: var(--bg2); border: 1px solid var(--divider); border-radius: 12px; padding: 1.75rem; text-align: center; transition: border-color 0.15s; }
+  .team-card:hover { border-color: rgba(255,255,255,0.14); }
+  .team-avatar { width: 52px; height: 52px; background: var(--bg4); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.375rem; margin: 0 auto 1rem; }
+  .team-card h3 { font-size: 0.9375rem; font-weight: 600; margin-bottom: 0.25rem; }
+  .team-card .role { font-size: 0.75rem; color: var(--blue); margin-bottom: 0.625rem; font-weight: 500; }
+  .team-card p { font-size: 0.8125rem; color: var(--text-2); line-height: 1.55; }
+
+  .values { padding: 5rem 0; border-top: 1px solid var(--divider); }
+  .values h2 { font-size: clamp(1.5rem, 3.5vw, 2.25rem); font-weight: 700; text-align: center; margin-bottom: 2.5rem; }
+  .values-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--divider); border-radius: 12px; overflow: hidden; }
+  .value-item { background: var(--bg2); padding: 2.25rem 2rem; transition: background 0.15s; }
+  .value-item:hover { background: var(--bg3); }
+  .value-num { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue); margin-bottom: 0.75rem; }
+  .value-item h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; }
+  .value-item p { color: var(--text-2); font-size: 0.8125rem; line-height: 1.65; }
+
+  @media (max-width: 860px) {
+    .about-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+    .team-grid { grid-template-columns: 1fr 1fr; }
+    .values-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 500px) {
+    .team-grid { grid-template-columns: 1fr; }
+    .stat-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+{% endblock %}
+{% block content %}
+<section class="about-hero">
+  <div class="container">
+    <div class="about-grid">
+      <div>
+        <span class="badge">Our story</span>
+        <h1>Built by educators,<br><em>powered by AI.</em></h1>
+        <p>NeuraLearn was founded in 2022 by a team of teachers and engineers who shared one belief: every student deserves a great tutor, regardless of zip code or income.</p>
+        <p>We've spent three years building an AI that teaches the way great human tutors do — with patience, curiosity, and deep subject expertise. Today, over 2 million students learn with NeuraLearn every day.</p>
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="num">2M+</div><div class="lbl">Students learning daily</div></div>
+        <div class="stat-box"><div class="num">50+</div><div class="lbl">Subjects covered</div></div>
+        <div class="stat-box"><div class="num">94%</div><div class="lbl">Report grade improvement</div></div>
+        <div class="stat-box"><div class="num">180+</div><div class="lbl">Partner schools & districts</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mission">
+  <div class="container">
+    <div class="mission-inner">
+      <span class="badge">Mission</span>
+      <h2>Democratize expert tutoring.</h2>
+      <p>A private tutor costs $80–$200 per hour. Most families can't afford that. Meanwhile, students who lack access fall further behind with each passing year.</p>
+      <p>NeuraLearn is our answer — an AI tutor that rivals the best human tutors in subject depth and pedagogical skill, available 24/7 at a fraction of the cost.</p>
+    </div>
+  </div>
+</section>
+
+<section class="team">
+  <div class="container">
+    <h2>Meet the team.</h2>
+    <div class="team-grid">
+      <div class="team-card"><div class="team-avatar">👨‍💻</div><h3>Marcus Chen</h3><div class="role">CEO & Co-founder</div><p>Former high school math teacher. MIT CS. Six years at Khan Academy before founding NeuraLearn.</p></div>
+      <div class="team-card"><div class="team-avatar">👩‍🔬</div><h3>Dr. Priya Nair</h3><div class="role">CTO & Co-founder</div><p>PhD in Learning Sciences from Stanford. Previously led AI research at a major ed-tech company.</p></div>
+      <div class="team-card"><div class="team-avatar">👨‍🎨</div><h3>Jordan Osei</h3><div class="role">Head of Design</div><p>Designed products used by 50M+ students. Obsessed with reducing friction in learning.</p></div>
+      <div class="team-card"><div class="team-avatar">👩‍💼</div><h3>Leila Mansour</h3><div class="role">VP of Education</div><p>Former district curriculum director. Ensures NeuraLearn is pedagogically rigorous across all subjects.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="values">
+  <div class="container">
+    <h2>What we stand for.</h2>
+    <div class="values-grid">
+      <div class="value-item"><div class="value-num">01 — Equity</div><h3>Access for everyone</h3><p>Great tutoring shouldn't be a privilege. We offer free plans, Title I school discounts, and multilingual support because learning is a right.</p></div>
+      <div class="value-item"><div class="value-num">02 — Honesty</div><h3>We build trust, not dependency</h3><p>NeuraLearn teaches students to think for themselves. We never give away answers — we build genuine understanding that lasts beyond the test.</p></div>
+      <div class="value-item"><div class="value-num">03 — Privacy</div><h3>Student data stays private</h3><p>FERPA and COPPA compliant. Student conversations are never sold, never used for advertising, never used to train other companies' models.</p></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
